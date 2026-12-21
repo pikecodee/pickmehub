@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { readDb, writeDb } from './db.js';
 
-const OWNER_EMAIL = 'luapika44@gmail.com';
+const OWNER_NICK = 'luapika44@gmail.com'; // владелец определяется по этому нику
 
 function randomPass() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
@@ -27,7 +27,7 @@ async function getCurrentUser(req) {
 
 export default async function handler(req, res) {
   const me = await getCurrentUser(req);
-  if (!me || me.role !== 'owner' || me.email.toLowerCase() !== OWNER_EMAIL) {
+  if (!me || me.role !== 'owner') {
     return res.status(403).json({ error: 'Доступ запрещён' });
   }
 
@@ -36,8 +36,13 @@ export default async function handler(req, res) {
   if (req.method === 'GET') {
     return res.status(200).json({
       users: db.users.map(u => ({
-        id: u.id, email: u.email, ip: u.ip, role: u.role, banned: u.banned,
-        pass: u.pass, created_at: u.created_at
+        id: u.id,
+        nickname: u.nickname || u.email,
+        ip: u.ip,
+        role: u.role,
+        banned: u.banned,
+        pass: u.pass ? decrypt(u.pass) : '—',
+        created_at: u.created_at
       })),
       notifications: db.notifications
     });
@@ -70,8 +75,12 @@ export default async function handler(req, res) {
     }
     if (action === 'notify') {
       db.notifications.push({
-        id: crypto.randomUUID(), userId, from: OWNER_EMAIL, text,
-        read: false, created_at: new Date().toISOString()
+        id: crypto.randomUUID(),
+        userId,
+        from: OWNER_NICK,
+        text,
+        read: false,
+        created_at: new Date().toISOString()
       });
       await writeDb(db);
       return res.status(200).json({ ok: true });
