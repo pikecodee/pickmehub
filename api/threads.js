@@ -1,11 +1,13 @@
 import crypto from 'crypto';
-import { readDb, writeDb } from './db.js';
+import { supabase } from './db.js';
 
 export default async function handler(req, res) {
-  const db = await readDb();
-
   if (req.method === 'GET') {
-    return res.status(200).json(db.threads.slice().reverse());
+    const { data } = await supabase
+      .from('threads')
+      .select('*')
+      .order('created_at', { ascending: false });
+    return res.status(200).json(data || []);
   }
 
   if (req.method === 'POST') {
@@ -13,18 +15,26 @@ export default async function handler(req, res) {
     const m = cookies.match(/pickme_user=([^;]+)/);
     if (!m) return res.status(401).json({ error: 'Войдите' });
 
-    const user = db.users.find(u => u.id === m[1]);
+    const { data: user } = await supabase
+      .from('users')
+      .select('id, nickname, banned')
+      .eq('id', m[1])
+      .maybeSingle();
+
     if (!user) return res.status(401).json({ error: 'Войдите' });
     if (user.banned) return res.status(403).json({ error: 'Аккаунт забанен' });
 
     const { title, body } = req.body || {};
     if (!title || !body) return res.status(400).json({ error: 'Заполните поля' });
 
-    db.threads.push({
-      id: crypto.randomUUID(), title, body, email: user.email,
-      created_at: new Date().toISOString()
+    const { error } = await supabase.from('threads').insert({
+      id: crypto.randomUUID(),
+      title,
+      body,
+      nickname: user.nickname
     });
-    await writeDb(db);
+
+    if (error) return res.status(500).json({ error: 'DB error: ' + error.message });
     return res.status(200).json({ ok: true });
   }
 
