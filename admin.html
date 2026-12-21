@@ -5,7 +5,7 @@
 <title>PickmeHub — Админ-панель</title>
 <style>
   body { font-family: system-ui, sans-serif; background: #0a1628; color: #fff; padding: 24px; }
-  h1 { color: #7dd3fc; margin-bottom: 16px; }
+  h1, h2 { color: #7dd3fc; }
   table { width: 100%; border-collapse: collapse; margin-top: 16px; }
   th, td { padding: 10px; border: 1px solid rgba(125,211,252,.25); text-align: left; font-size: 14px; vertical-align: top; }
   th { background: rgba(125,211,252,.12); color: #7dd3fc; }
@@ -14,30 +14,50 @@
   .unban { background: #4ade80; color: #000; }
   .del { background: #ef4444; color: #fff; }
   .adm { background: #ffd700; color: #000; }
-  input { padding: 8px; background: #0f1f38; border: 1px solid #7dd3fc55; color: #fff; border-radius: 6px; margin: 4px 0; width: 100%; }
+  input, select { padding: 8px; background: #0f1f38; border: 1px solid #7dd3fc55; color: #fff; border-radius: 6px; margin: 4px 0; }
+  .section { margin-top: 30px; padding: 18px; background: rgba(15,31,56,.75); border: 1px solid rgba(125,211,252,.25); border-radius: 14px; }
   .hint { color: #94a3b8; font-size: 13px; }
 </style>
 </head>
 <body>
 <h1>🛡 Админ-панель PickmeHub</h1>
-<p class="hint">Доступ только для владельца (ник <code>luapika44@gmail.com</code>).</p>
+<p class="hint">Доступ для владельца <code>p1kkaa</code> и админов.</p>
+
 <div id="content">Загрузка...</div>
+
+<div class="section" id="roles-section">
+  <h2>Роли</h2>
+  <div id="roles-list">Загрузка...</div>
+  <div style="margin-top:14px;">
+    <input id="new-role-name" placeholder="Название роли">
+    <input id="new-role-color" type="color" value="#7dd3fc">
+    <button class="adm" onclick="createRole()">Создать роль</button>
+  </div>
+</div>
+
 <script>
+let ROLES = [];
+
 async function load() {
   const r = await fetch('/api/admin');
   if (r.status === 403) {
-    document.getElementById('content').innerHTML = 'Доступ запрещён (войдите как владелец).';
+    document.getElementById('content').innerHTML = 'Доступ запрещён.';
     return;
   }
   const data = await r.json();
+  ROLES = data.roles || [];
   const users = data.users || [];
-  let html = '<table><tr><th>Никнейм</th><th>Пароль</th><th>IP</th><th>Роль</th><th>Бан</th><th>Действия</th><th>Сообщение</th></tr>';
+
+  let html = '<table><tr><th>Ник</th><th>Пароль</th><th>IP</th><th>Роль</th><th>Цвет</th><th>Бан</th><th>Действия</th><th>Роль / Сообщение</th></tr>';
   for (const u of users) {
+    const color = u.color || '#ff69b4';
+    const roleName = u.role_name || (u.banned ? 'ЧС' : 'Пикмуша');
     html += `<tr>
-      <td>${escapeHtml(u.nickname)}</td>
+      <td style="color:${color}; text-shadow:0 0 8px ${color}; font-weight:700;">${escapeHtml(u.nickname)}</td>
       <td><code>${escapeHtml(u.pass)}</code></td>
       <td>${escapeHtml(u.ip)}</td>
       <td>${escapeHtml(u.role)}</td>
+      <td><span style="background:${color}; color:#000; padding:2px 6px; border-radius:6px; font-size:11px;">${color}</span></td>
       <td>${u.banned ? 'ДА' : 'нет'}</td>
       <td>
         <button class="ban" onclick="act('ban','${u.id}')">Бан</button>
@@ -47,6 +67,11 @@ async function load() {
         <button class="adm" onclick="act('make_user','${u.id}')">Снять админку</button>
       </td>
       <td>
+        <select id="role-${u.id}">
+          ${ROLES.map(r => `<option value="${escapeHtml(r.name)}" data-color="${r.color}">${escapeHtml(r.name)}</option>`).join('')}
+        </select>
+        <button onclick="setRole('${u.id}')">Выдать роль</button>
+        <br>
         <input id="msg-${u.id}" placeholder="Текст...">
         <button onclick="sendMsg('${u.id}')">Отправить</button>
       </td>
@@ -54,6 +79,10 @@ async function load() {
   }
   html += '</table>';
   document.getElementById('content').innerHTML = html;
+
+  document.getElementById('roles-list').innerHTML = ROLES.length
+    ? ROLES.map(r => `<span style="display:inline-block; padding:4px 10px; margin:3px; border-radius:8px; background:${r.color}; color:#000; font-weight:700;">${escapeHtml(r.name)}</span>`).join('')
+    : '<span class="hint">Нет ролей</span>';
 }
 
 async function act(action, userId) {
@@ -62,7 +91,7 @@ async function act(action, userId) {
     body: JSON.stringify({ action, userId })
   });
   const d = await r.json();
-  if (d.admin_password) alert('Админ-права выданы. Пароль админа: ' + d.admin_password);
+  if (d.admin_password) alert('Админ-права выданы. Пароль: ' + d.admin_password);
   if (d.error) alert(d.error);
   load();
 }
@@ -76,6 +105,35 @@ async function sendMsg(userId) {
   });
   document.getElementById('msg-' + userId).value = '';
   alert('Уведомление отправлено');
+}
+
+async function createRole() {
+  const name = document.getElementById('new-role-name').value.trim();
+  const color = document.getElementById('new-role-color').value;
+  if (!name) return alert('Введите название роли');
+  const r = await fetch('/api/admin', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'create_role', roleName: name, roleColor: color })
+  });
+  const d = await r.json();
+  if (d.error) return alert(d.error);
+  document.getElementById('new-role-name').value = '';
+  load();
+}
+
+async function setRole(userId) {
+  const sel = document.getElementById('role-' + userId);
+  const option = sel.options[sel.selectedIndex];
+  const roleName = option.value;
+  const roleColor = option.dataset.color || '#7dd3fc';
+  const r = await fetch('/api/admin', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'set_role', userId, roleName, roleColor })
+  });
+  const d = await r.json();
+  if (d.error) return alert(d.error);
+  alert('Роль выдана: ' + roleName);
+  load();
 }
 
 function escapeHtml(s) {
