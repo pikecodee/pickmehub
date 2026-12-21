@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { readDb, writeDb } from './db.js';
+import { supabase } from './db.js';
 
 const OWNER_NICK = 'p1kkaa';
 
@@ -10,68 +10,68 @@ function randomPass() {
   return out;
 }
 
-async function getCurrentUser(req) {
+export default async function handler(req, res) {
   const cookies = req.headers.cookie || '';
   const m = cookies.match(/pickme_user=([^;]+)/);
-  if (!m) return null;
-  const db = await readDb();
-  return db.users.find(u => u.id === m[1]) || null;
-}
+  if (!m) return res.status(403).json({ error: 'Доступ запрещён' });
 
-export default async function handler(req, res) {
-  const me = await getCurrentUser(req);
-  if (!me || me.role !== 'owner' || (me.nickname || '').toLowerCase() !== OWNER_NICK) {
+  const { data: me } = await supabase
+    .from('users')
+    .select('*')
+    .eq('id', m[1])
+    .maybeSingle();
+
+  if (!me || me.role !== 'owner' || me.nickname !== OWNER_NICK) {
     return res.status(403).json({ error: 'Доступ запрещён' });
   }
 
-  const db = await readDb();
-
   if (req.method === 'GET') {
-    return res.status(200).json({
-      users: db.users.map(u => ({
-        id: u.id,
-        nickname: u.nickname || u.email,
-        ip: u.ip,
-        role: u.role,
-        banned: u.banned,
-        pass: u.pass || '—',
-        created_at: u.created_at
-      })),
-      notifications: db.notifications
-    });
+    const { data: users } = await supabase.from('users').select('*');
+    const { data: notifications } = await supabase.from('notifications').select('*');
+    return res.status(200).json({ users: users || [], notifications: notifications || [] });
   }
 
   if (req.method === 'POST') {
     const { action, userId, text } = req.body || {};
-    const target = db.users.find(u => u.id === userId);
+
+    const { data: target } = await supabase
+      .from('users')
+      .select('*')
+      .eq('id', userId)
+      .maybeSingle();
+
     if (!target) return res.status(404).json({ error: 'Пользователь не найден' });
 
-    if (action === 'ban') { target.banned = true; await writeDb(db); return res.status(200).json({ ok: true }); }
-    if (action === 'unban') { target.banned = false; await writeDb(db); return res.status(200).json({ ok: true }); }
+    if (action === 'ban') {
+      await supabase.from('users').update({ banned: true }).eq('id', userId);
+      return res.status(200).json({ ok: true });
+    }
+    if (action === 'unban') {
+      await supabase.from('users').update({ banned: false }).eq('id', userId);
+      return res.status(200).json({ ok: true });
+    }
     if (action === 'delete') {
-      db.users = db.users.filter(u => u.id !== userId);
-      db.notifications = db.notifications.filter(n => n.userId !== userId);
-      await writeDb(db);
+      await supabase.from('users').delete().eq('id', userId);
+      await supabase.from('notifications').delete().eq('user_id', userId);
       return res.status(200).json({ ok: true });
     }
     if (action === 'make_admin') {
       const pass = randomPass();
-      target.role = 'admin';
-      target.admin_password = pass;
-      await writeDb(db);
+      await supabase.from('users').update({ role: 'admin' }).eq('id', userId);
       return res.status(200).json({ ok: true, admin_password: pass });
     }
     if (action === 'make_user') {
-      target.role = 'user';
-      await writeDb(db);
+      await supabase.from('users').update({ role: 'user' }).eq('id', userId);
       return res.status(200).json({ ok: true });
     }
     if (action === 'notify') {
-      db.notifications.push({
-        id: crypto.randomUUID(), userId, from: OWNER_NICK, text,
-        read: false, created_at: new Date().toISOString()
+      const { error } = await supabase.from('notifications').insert({
+        id: crypto.randomUUID(),
+        user_id: userId,
+        text,
+        read: false
       });
-      await writeDb(db);
+      if (error) return res.status(500).json({ error: 'DB error: ' + error.message });
       return res.status(200).json({ ok: true });
     }
     return res.status(400).json({ error: 'Неизвестное действие' });
