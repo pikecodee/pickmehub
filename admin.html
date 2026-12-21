@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>PickmeHub — Админ-панель</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #0a1628; color: #fff; padding: 24px; }
+  h1 { color: #7dd3fc; margin-bottom: 16px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+  th, td { padding: 10px; border: 1px solid rgba(125,211,252,.25); text-align: left; font-size: 14px; }
+  th { background: rgba(125,211,252,.12); color: #7dd3fc; }
+  button { padding: 6px 10px; margin: 2px; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; }
+  .ban { background: #f87171; color: #000; }
+  .unban { background: #4ade80; color: #000; }
+  .del { background: #ef4444; color: #fff; }
+  .adm { background: #ffd700; color: #000; }
+  input { padding: 8px; background: #0f1f38; border: 1px solid #7dd3fc55; color: #fff; border-radius: 6px; margin: 4px 0; width: 100%; }
+</style>
+</head>
+<body>
+<h1>🛡 Админ-панель PickmeHub</h1>
+<div id="content">Загрузка...</div>
+<script>
+async function load() {
+  const r = await fetch('/api/admin');
+  if (r.status === 403) { document.getElementById('content').innerHTML = 'Доступ запрещён (войдите как владелец)'; return; }
+  const { users } = await r.json();
+  let html = '<table><tr><th>Email</th><th>Пароль</th><th>IP</th><th>Роль</th><th>Бан</th><th>Действия</th><th>Сообщение</th></tr>';
+  for (const u of users) {
+    html += `<tr>
+      <td>${u.email}</td>
+      <td><code>${u.pass}</code></td>
+      <td>${u.ip}</td>
+      <td>${u.role}</td>
+      <td>${u.banned ? 'ДА' : 'нет'}</td>
+      <td>
+        <button class="ban" onclick="act('ban','${u.id}')">Бан</button>
+        <button class="unban" onclick="act('unban','${u.id}')">Разбан</button>
+        <button class="del" onclick="act('delete','${u.id}')">Удалить</button>
+        <button class="adm" onclick="act('make_admin','${u.id}')">Выдать админку</button>
+        <button class="adm" onclick="act('make_user','${u.id}')">Снять админку</button>
+      </td>
+      <td>
+        <input id="msg-${u.id}" placeholder="Текст...">
+        <button onclick="sendMsg('${u.id}')">Отправить</button>
+      </td>
+    </tr>`;
+  }
+  html += '</table>';
+  document.getElementById('content').innerHTML = html;
+}
+
+async function act(action, userId) {
+  const r = await fetch('/api/admin', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, userId })
+  });
+  const d = await r.json();
+  if (d.admin_password) alert('Админ-права выданы. Пароль админа: ' + d.admin_password);
+  if (d.error) alert(d.error);
+  load();
+}
+
+async function sendMsg(userId) {
+  const text = document.getElementById('msg-' + userId).value.trim();
+  if (!text) return;
+  await fetch('/api/admin', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'notify', userId, text })
+  });
+  document.getElementById('msg-' + userId).value = '';
+  alert('Уведомление отправлено');
+}
+
+load();
+</script>
+</body>
+</html>
