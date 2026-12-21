@@ -123,7 +123,6 @@
   }
   input:focus, textarea:focus { outline: none; border-color: var(--gold); }
   textarea { resize: vertical; min-height: 80px; }
-  input[type="color"] { width: 50px; height: 34px; padding: 2px; cursor: pointer; }
 
   button {
     padding: 11px 20px; background: linear-gradient(135deg, var(--ice), #38bdf8);
@@ -136,17 +135,83 @@
   .msg.ok { color: var(--ok); }
   .msg.err { color: var(--danger); }
 
+  .userbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .userbar .who { font-weight: 700; }
+
   .thread { padding: 14px; background: rgba(10,22,40,.6); border: 1px solid rgba(125,211,252,.18); border-radius: 12px; margin-bottom: 12px; }
   .thread .title { font-weight: 700; color: var(--snow); }
   .thread .meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .thread .body { margin-top: 8px; white-space: pre-wrap; color: #cbd5e1; font-size: 14px; }
-  .thread .actions { margin-top: 10px; display: flex; gap: 8px; }
-  .thread .actions button { padding: 6px 12px; font-size: 12px; background: #ef4444; color: #fff; }
 
   footer { position: relative; z-index: 3; text-align: center; padding: 30px 20px 40px; color: var(--muted); font-size: 13px; }
 
-  #notif-btn { display: none; position: relative; cursor: pointer; margin-left: 18px; user-select: none; }
-  #notif-panel { display: none; position: absolute; top: 28px; right: 0; width: 300px; background: #0f1f38; border: 1px solid #7dd3fc55; border-radius: 10px; padding: 10px; z-index: 99; font-size: 13px; max-height: 300px; overflow-y: auto; }
+  #notif-btn { display: none; position: relative; cursor: pointer; margin-left: 18px; user-select: none; font-size: 18px; }
+
+  #notif-panel {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(0, 0, 0, .65);
+    backdrop-filter: blur(4px);
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  #notif-panel.open { display: flex; }
+
+  .notif-modal {
+    width: 100%;
+    max-width: 480px;
+    max-height: 80vh;
+    background: #0f1f38;
+    border: 1px solid rgba(125,211,252,.4);
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.6), 0 0 30px rgba(125,211,252,.15);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    animation: notifPop .2s ease-out;
+  }
+  @keyframes notifPop {
+    from { transform: scale(.92); opacity: 0; }
+    to   { transform: scale(1); opacity: 1; }
+  }
+
+  .notif-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid rgba(125,211,252,.2);
+    color: var(--ice);
+    font-weight: 700;
+    font-size: 16px;
+  }
+  #notif-close {
+    background: transparent; border: none;
+    color: var(--muted); font-size: 20px;
+    cursor: pointer; padding: 4px 8px; border-radius: 6px;
+  }
+  #notif-close:hover { color: var(--snow); background: rgba(255,255,255,.08); }
+
+  #notif-list {
+    padding: 16px 20px;
+    overflow-y: auto;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .notif-item {
+    padding: 10px 14px;
+    background: rgba(10,22,40,.7);
+    border: 1px solid rgba(125,211,252,.2);
+    border-radius: 10px;
+    font-size: 14px;
+    line-height: 1.4;
+    color: #e2e8f0;
+  }
+  .notif-item::before {
+    content: "Сообщение от администрации: ";
+    color: var(--gold);
+    font-weight: 600;
+  }
 </style>
 </head>
 <body>
@@ -160,9 +225,7 @@
     <a href="/forum.html">Форум</a>
     <a id="account-link" href="/profile.html" style="display:none;">Аккаунт</a>
     <a id="admin-link" href="/admin.html" style="display:none; color: var(--gold);">Админка</a>
-    <span id="notif-btn" title="Уведомления">🔔 <span id="notif-count" style="background:var(--gold); color:#000; border-radius:50%; padding:1px 6px; font-size:11px;">0</span>
-      <div id="notif-panel"></div>
-    </span>
+    <span id="notif-btn" title="Уведомления">🔔 <span id="notif-count" style="background:var(--gold); color:#000; border-radius:50%; padding:1px 6px; font-size:11px;">0</span></span>
   </nav>
 </header>
 
@@ -228,6 +291,17 @@
 </main>
 
 <footer>© 2026–2027 PickmeHub · IP: <strong>pickme.play.ski</strong> · Сделано с ❄️</footer>
+
+<!-- Модальное окно уведомлений -->
+<div id="notif-panel">
+  <div class="notif-modal">
+    <div class="notif-header">
+      <span>Уведомления</span>
+      <button id="notif-close">✕</button>
+    </div>
+    <div id="notif-list"></div>
+  </div>
+</div>
 
 <script>
 /* Снег */
@@ -300,6 +374,20 @@ const adminLink = document.getElementById('admin-link');
 const notifBtn = document.getElementById('notif-btn');
 const notifCount = document.getElementById('notif-count');
 const notifPanel = document.getElementById('notif-panel');
+const notifClose = document.getElementById('notif-close');
+const notifList = document.getElementById('notif-list');
+
+let MY_NOTIFICATIONS = [];
+
+function renderNotifications() {
+  if (!MY_NOTIFICATIONS.length) {
+    notifList.innerHTML = '<div class="notif-item" style="text-align:center; color:var(--muted);">Нет уведомлений</div>';
+    return;
+  }
+  notifList.innerHTML = MY_NOTIFICATIONS
+    .map(n => `<div class="notif-item">${escapeHtml(n.text)}</div>`)
+    .join('');
+}
 
 async function refreshMe() {
   try {
@@ -312,11 +400,9 @@ async function refreshMe() {
       accountLink.style.display = 'inline';
       adminLink.style.display = (data.user.role === 'owner' || data.user.role === 'admin') ? 'inline' : 'none';
       notifBtn.style.display = 'inline-block';
-      const unread = data.notifications.filter(n => !n.read).length;
-      notifCount.textContent = unread;
-      notifPanel.innerHTML = data.notifications.length
-        ? data.notifications.map(n => `<div style="margin-bottom:6px;">Сообщение от администрации: ${escapeHtml(n.text)}</div>`).join('')
-        : '<div>Нет уведомлений</div>';
+      MY_NOTIFICATIONS = data.notifications || [];
+      notifCount.textContent = MY_NOTIFICATIONS.length;
+      renderNotifications();
     } else {
       authForms.style.display = 'block'; userArea.style.display = 'none';
       accountLink.style.display = 'none';
@@ -325,14 +411,14 @@ async function refreshMe() {
   } catch {}
 }
 
-document.addEventListener('click', (e) => {
-  if (!notifBtn.contains(e.target)) {
-    notifPanel.style.display = 'none';
-  }
-});
 notifBtn.onclick = (e) => {
   e.stopPropagation();
-  notifPanel.style.display = notifPanel.style.display === 'none' ? 'block' : 'none';
+  renderNotifications();
+  notifPanel.classList.add('open');
+};
+notifClose.onclick = () => notifPanel.classList.remove('open');
+notifPanel.onclick = (e) => {
+  if (e.target === notifPanel) notifPanel.classList.remove('open');
 };
 
 document.getElementById('btn-register').onclick = async () => {
@@ -409,7 +495,7 @@ async function loadThreads() {
   try {
     const data = await (await fetch('/api/threads')).json();
     if (!data.length) { list.innerHTML = '<p class="msg">Пока нет тем.</p>'; return; }
-    list.innerHTML = data.map(t => `
+    list.innerHTML = data.slice(0, 5).map(t => `
       <div class="thread">
         <div class="title">${escapeHtml(t.title)}</div>
         <div class="meta">${escapeHtml(t.nickname || '')} · ${new Date(t.created_at).toLocaleString('ru-RU')}</div>
