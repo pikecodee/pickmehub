@@ -29,12 +29,32 @@ export async function readDb() {
 }
 
 export async function writeDb(data) {
-  await put(BLOB_NAME, JSON.stringify(data), {
-    access: 'private',
-    addRandomSuffix: false,
-    contentType: 'application/json',
-    token: process.env.BLOB_READ_WRITE_TOKEN
-  });
+  const payload = JSON.stringify(data);
+
+  for (const access of ['private', 'public']) {
+    try {
+      await put(BLOB_NAME, payload, {
+        access,
+        addRandomSuffix: false,
+        contentType: 'application/json',
+        token: process.env.BLOB_READ_WRITE_TOKEN
+      });
+      return;
+    } catch (e) {
+      const msg = String(e.message || e);
+      // если стор не поддерживает этот access — пробуем другой
+      if (
+        msg.includes('access must be') ||
+        msg.includes('private store') ||
+        msg.includes('public access')
+      ) {
+        continue;
+      }
+      throw e;
+    }
+  }
+
+  throw new Error('Vercel Blob: не удалось записать ни в private, ни в public');
 }
 
 export function getIp(req) {
