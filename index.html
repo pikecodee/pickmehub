@@ -244,4 +244,107 @@ async function loadStatus() {
 loadStatus(); setInterval(loadStatus, 60000);
 
 /* Аккаунт и форум */
-const authMsg = document.getElementById('auth
+const authMsg = document.getElementById('auth-msg');
+const authForms = document.getElementById('auth-forms');
+const userArea = document.getElementById('user-area');
+const userEmail = document.getElementById('user-email');
+const threadForm = document.getElementById('thread-form');
+const forumHint = document.getElementById('forum-login-hint');
+const adminLink = document.getElementById('admin-link');
+const notifBtn = document.getElementById('notif-btn');
+const notifCount = document.getElementById('notif-count');
+const notifPanel = document.getElementById('notif-panel');
+
+async function refreshMe() {
+  try {
+    const data = await (await fetch('/api/me')).json();
+    if (data.user) {
+      authForms.style.display = 'none'; userArea.style.display = 'block';
+      userEmail.textContent = data.user.email; threadForm.style.display = 'block'; forumHint.style.display = 'none';
+      if (data.user.role === 'owner') adminLink.style.display = 'inline';
+      notifBtn.style.display = 'inline-block';
+      const unread = data.notifications.filter(n => !n.read).length;
+      notifCount.textContent = unread;
+      notifPanel.innerHTML = data.notifications.length
+        ? data.notifications.map(n => `<div style="margin-bottom:6px;">Сообщение от администрации: ${n.text}</div>`).join('')
+        : '<div>Нет уведомлений</div>';
+    } else {
+      authForms.style.display = 'block'; userArea.style.display = 'none';
+      threadForm.style.display = 'none'; forumHint.style.display = 'block';
+      adminLink.style.display = 'none'; notifBtn.style.display = 'none';
+    }
+  } catch {}
+}
+
+notifBtn.onclick = () => { notifPanel.style.display = notifPanel.style.display === 'none' ? 'block' : 'none'; };
+
+document.getElementById('btn-register').onclick = async () => {
+  const email = document.getElementById('reg-email').value.trim();
+  const password = document.getElementById('reg-pass').value;
+  const r = await fetch('/api/register', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password })
+  });
+  const d = await r.json();
+  authMsg.textContent = d.error || 'Аккаунт создан! Теперь войдите.';
+  authMsg.className = 'msg ' + (d.error ? 'err' : 'ok');
+};
+
+document.getElementById('btn-login').onclick = async () => {
+  const email = document.getElementById('log-email').value.trim();
+  const password = document.getElementById('log-pass').value;
+  const r = await fetch('/api/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password })
+  });
+  const d = await r.json();
+  if (d.error) { authMsg.textContent = d.error; authMsg.className = 'msg err'; return; }
+  authMsg.textContent = 'Вы вошли.'; authMsg.className = 'msg ok';
+  refreshMe(); loadThreads();
+};
+
+document.getElementById('btn-logout').onclick = async () => {
+  await fetch('/api/logout', { method: 'POST' });
+  refreshMe(); loadThreads();
+};
+
+async function loadThreads() {
+  const list = document.getElementById('threads-list');
+  try {
+    const data = await (await fetch('/api/threads')).json();
+    if (!data.length) { list.innerHTML = '<p class="msg">Пока нет тем.</p>'; return; }
+    list.innerHTML = data.map(t => `
+      <div class="thread">
+        <div class="title">${escapeHtml(t.title)}</div>
+        <div class="meta">${escapeHtml(t.email)} · ${new Date(t.created_at).toLocaleString('ru-RU')}</div>
+        <div class="body">${escapeHtml(t.body)}</div>
+      </div>`).join('');
+  } catch { list.innerHTML = '<p class="msg err">Ошибка загрузки</p>'; }
+}
+
+document.getElementById('btn-thread').onclick = async () => {
+  const title = document.getElementById('thread-title').value.trim();
+  const body = document.getElementById('thread-body').value.trim();
+  const msg = document.getElementById('thread-msg');
+  const r = await fetch('/api/threads', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, body })
+  });
+  const d = await r.json();
+  msg.textContent = d.error || 'Тема создана!'; msg.className = 'msg ' + (d.error ? 'err' : 'ok');
+  if (!d.error) {
+    document.getElementById('thread-title').value = '';
+    document.getElementById('thread-body').value = '';
+    loadThreads();
+  }
+};
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+
+refreshMe();
+loadThreads();
+</script>
+</body>
+</html>
