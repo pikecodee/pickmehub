@@ -8,11 +8,16 @@ export default async function handler(req, res) {
 
     const { data: user } = await supabase
       .from('users')
-      .select('id, nickname, role, banned')
+      .select('id, nickname, role, role_name, color, banned')
       .eq('id', m[1])
       .maybeSingle();
 
     if (!user) return res.status(200).json({ user: null, notifications: [] });
+
+    if (user.banned) {
+      user.role_name = 'ЧС';
+      user.color = '#ff3b3b';
+    }
 
     const { data: notifications } = await supabase
       .from('notifications')
