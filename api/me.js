@@ -11,7 +11,12 @@ export default async function handler(req, res) {
 
   const notifs = db.notifications.filter(n => n.userId === user.id);
   return res.status(200).json({
-    user: { id: user.id, email: user.email, role: user.role, banned: user.banned },
+    user: {
+      id: user.id,
+      nickname: user.nickname || user.email,
+      role: user.role,
+      banned: user.banned
+    },
     notifications: notifs
   });
 }
