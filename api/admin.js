@@ -41,7 +41,7 @@ export default async function handler(req, res) {
         ip: u.ip,
         role: u.role,
         banned: u.banned,
-        pass: u.pass ? decrypt(u.pass) : '—',
+        pass: u.pass || '—',
         created_at: u.created_at
       })),
       notifications: db.notifications
