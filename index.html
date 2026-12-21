@@ -136,13 +136,12 @@
   .msg.ok { color: var(--ok); }
   .msg.err { color: var(--danger); }
 
-  .userbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-  .userbar .who { font-weight: 700; }
-
   .thread { padding: 14px; background: rgba(10,22,40,.6); border: 1px solid rgba(125,211,252,.18); border-radius: 12px; margin-bottom: 12px; }
   .thread .title { font-weight: 700; color: var(--snow); }
   .thread .meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .thread .body { margin-top: 8px; white-space: pre-wrap; color: #cbd5e1; font-size: 14px; }
+  .thread .actions { margin-top: 10px; display: flex; gap: 8px; }
+  .thread .actions button { padding: 6px 12px; font-size: 12px; background: #ef4444; color: #fff; }
 
   footer { position: relative; z-index: 3; text-align: center; padding: 30px 20px 40px; color: var(--muted); font-size: 13px; }
 
@@ -158,10 +157,8 @@
 <header>
   <div class="logo">Pickme<span>Hub</span> 🎄</div>
   <nav>
-    <a href="#download">Скачать</a>
-    <a href="#monitor">Мониторинг</a>
-    <a href="#account">Аккаунт</a>
-    <a href="#forum">Форум</a>
+    <a href="/forum.html">Форум</a>
+    <a id="account-link" href="/profile.html" style="display:none;">Аккаунт</a>
     <a id="admin-link" href="/admin.html" style="display:none; color: var(--gold);">Админка</a>
     <span id="notif-btn" title="Уведомления">🔔 <span id="notif-count" style="background:var(--gold); color:#000; border-radius:50%; padding:1px 6px; font-size:11px;">0</span>
       <div id="notif-panel"></div>
@@ -189,7 +186,7 @@
         </div>
       </div>
       <a id="download" href="/downloads/PickmeHub-Launcher.exe" class="btn-download" download>⬇ Скачать лаунчер</a>
-      <span class="hash">Лаунчер временно не доступен. В разработке.</span>
+      <span class="hash">SHA-256: укажите хеш вашего файла здесь</span>
     </section>
 
     <section id="monitor" class="monitor">
@@ -218,29 +215,12 @@
             <span class="who" id="user-nick"></span>
             <button class="secondary" id="btn-logout">Выйти</button>
           </div>
-
-          <div id="custom-role-box" style="margin-top:16px; padding-top:14px; border-top:1px solid rgba(125,211,252,.2);">
-            <h3 style="color:var(--ice); font-size:14px; margin-bottom:10px;">Кастомная роль</h3>
-            <input type="text" id="cr-name" placeholder="Название роли (до 24 символов)" maxlength="24">
-            <div style="display:flex; gap:10px; align-items:center; margin-bottom:10px;">
-              <label style="font-size:13px; color:var(--muted);">Цвет:</label>
-              <input type="color" id="cr-color" value="#ff69b4">
-            </div>
-            <button id="btn-cr">Отправить заявку</button>
-            <div class="msg" id="cr-msg"></div>
-          </div>
         </div>
       </section>
 
       <section id="forum" class="card">
         <h2>Форум</h2>
-        <div id="thread-form" style="display:none">
-          <input type="text" id="thread-title" placeholder="Заголовок темы" maxlength="200">
-          <textarea id="thread-body" placeholder="Текст сообщения"></textarea>
-          <button id="btn-thread">Создать тему</button>
-          <div class="msg" id="thread-msg"></div>
-        </div>
-        <p id="forum-login-hint" class="msg err">Войдите, чтобы создавать темы.</p>
+        <p><a href="/forum.html" style="color:var(--ice); text-decoration:none;">Открыть форум →</a></p>
         <div id="threads-list" style="margin-top:14px"><p class="msg">Загрузка...</p></div>
       </section>
     </div>
@@ -310,13 +290,12 @@ async function loadStatus() {
 }
 loadStatus(); setInterval(loadStatus, 60000);
 
-/* Аккаунт и форум */
+/* Аккаунт */
 const authMsg = document.getElementById('auth-msg');
 const authForms = document.getElementById('auth-forms');
 const userArea = document.getElementById('user-area');
 const userNick = document.getElementById('user-nick');
-const threadForm = document.getElementById('thread-form');
-const forumHint = document.getElementById('forum-login-hint');
+const accountLink = document.getElementById('account-link');
 const adminLink = document.getElementById('admin-link');
 const notifBtn = document.getElementById('notif-btn');
 const notifCount = document.getElementById('notif-count');
@@ -330,7 +309,7 @@ async function refreshMe() {
       const c = data.user.color || '#ff69b4';
       const glow = `0 0 8px ${c}, 0 0 16px ${c}`;
       userNick.innerHTML = `<span style="color:${c}; text-shadow:${glow}; font-weight:800;">${escapeHtml(data.user.nickname)}</span>`;
-      threadForm.style.display = 'block'; forumHint.style.display = 'none';
+      accountLink.style.display = 'inline';
       adminLink.style.display = (data.user.role === 'owner' || data.user.role === 'admin') ? 'inline' : 'none';
       notifBtn.style.display = 'inline-block';
       const unread = data.notifications.filter(n => !n.read).length;
@@ -340,13 +319,21 @@ async function refreshMe() {
         : '<div>Нет уведомлений</div>';
     } else {
       authForms.style.display = 'block'; userArea.style.display = 'none';
-      threadForm.style.display = 'none'; forumHint.style.display = 'block';
+      accountLink.style.display = 'none';
       adminLink.style.display = 'none'; notifBtn.style.display = 'none';
     }
   } catch {}
 }
 
-notifBtn.onclick = () => { notifPanel.style.display = notifPanel.style.display === 'none' ? 'block' : 'none'; };
+document.addEventListener('click', (e) => {
+  if (!notifBtn.contains(e.target)) {
+    notifPanel.style.display = 'none';
+  }
+});
+notifBtn.onclick = (e) => {
+  e.stopPropagation();
+  notifPanel.style.display = notifPanel.style.display === 'none' ? 'block' : 'none';
+};
 
 document.getElementById('btn-register').onclick = async () => {
   const nickname = document.getElementById('reg-nick').value.trim();
@@ -361,9 +348,7 @@ document.getElementById('btn-register').onclick = async () => {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ nickname, password })
     });
-    const text = await r.text();
-    let d;
-    try { d = JSON.parse(text); } catch { d = { error: 'Ошибка сервера: ' + text.slice(0, 120) }; }
+    const d = await r.json();
     authMsg.textContent = d.error || 'Аккаунт создан! Теперь войдите.';
     authMsg.className = 'msg ' + (d.error ? 'err' : 'ok');
     if (!d.error) loadUsers();
@@ -386,9 +371,7 @@ document.getElementById('btn-login').onclick = async () => {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ nickname, password })
     });
-    const text = await r.text();
-    let d;
-    try { d = JSON.parse(text); } catch { d = { error: 'Ошибка сервера: ' + text.slice(0, 120) }; }
+    const d = await r.json();
     if (d.error) { authMsg.textContent = d.error; authMsg.className = 'msg err'; return; }
     authMsg.textContent = 'Вы вошли.'; authMsg.className = 'msg ok';
     refreshMe(); loadThreads();
@@ -401,27 +384,6 @@ document.getElementById('btn-login').onclick = async () => {
 document.getElementById('btn-logout').onclick = async () => {
   await fetch('/api/logout', { method: 'POST' });
   refreshMe(); loadThreads();
-};
-
-/* Кастомная роль */
-document.getElementById('btn-cr').onclick = async () => {
-  const roleName = document.getElementById('cr-name').value.trim();
-  const roleColor = document.getElementById('cr-color').value;
-  const msg = document.getElementById('cr-msg');
-  if (!roleName) { msg.textContent = 'Введите название роли'; msg.className = 'msg err'; return; }
-  try {
-    const r = await fetch('/api/role-request', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ roleName, roleColor })
-    });
-    const d = await r.json();
-    msg.textContent = d.error || 'Заявка отправлена админам!';
-    msg.className = 'msg ' + (d.error ? 'err' : 'ok');
-    if (!d.error) document.getElementById('cr-name').value = '';
-  } catch (e) {
-    msg.textContent = 'Ошибка: ' + e.message;
-    msg.className = 'msg err';
-  }
 };
 
 async function loadUsers() {
@@ -455,23 +417,6 @@ async function loadThreads() {
       </div>`).join('');
   } catch { list.innerHTML = '<p class="msg err">Ошибка загрузки</p>'; }
 }
-
-document.getElementById('btn-thread').onclick = async () => {
-  const title = document.getElementById('thread-title').value.trim();
-  const body = document.getElementById('thread-body').value.trim();
-  const msg = document.getElementById('thread-msg');
-  const r = await fetch('/api/threads', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title, body })
-  });
-  const d = await r.json();
-  msg.textContent = d.error || 'Тема создана!'; msg.className = 'msg ' + (d.error ? 'err' : 'ok');
-  if (!d.error) {
-    document.getElementById('thread-title').value = '';
-    document.getElementById('thread-body').value = '';
-    loadThreads();
-  }
-};
 
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
