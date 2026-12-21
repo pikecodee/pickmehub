@@ -69,7 +69,19 @@
     font-size: 13px;
   }
   .user-chip.banned { border-color: #ff3b3b; background: rgba(255,59,59,.08); }
-  .user-chip .nick { font-weight: 700; }
+  .user-chip .user-left {
+    display: flex; align-items: center; gap: 8px; min-width: 0;
+  }
+  .user-chip .avatar {
+    width: 26px; height: 26px; border-radius: 6px;
+    image-rendering: pixelated;
+    border: 1px solid rgba(125,211,252,.4);
+    background: #0f1f38; flex-shrink: 0;
+  }
+  .user-chip .nick {
+    font-weight: 700; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
   .user-chip .role {
     font-size: 10px; padding: 2px 6px; border-radius: 6px;
     font-weight: 800; text-transform: uppercase; white-space: nowrap;
@@ -100,7 +112,7 @@
     transition: transform .15s, box-shadow .15s;
   }
   .btn-download:hover { transform: translateY(-2px); box-shadow: 0 12px 38px rgba(255,215,0,.55); }
-  .hash { display: block; margin-top: 10px; font-size: 12px; color: var(--muted); font-family: monospace; word-break: break-all; }
+  .hash { display: block; margin-top: 10px; font-size: 13px; color: var(--muted); font-weight: 600; }
 
   .monitor {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px;
@@ -248,8 +260,8 @@
           <div class="cell"><div class="num" id="cd-s">—</div><div class="unit">секунд</div></div>
         </div>
       </div>
-      <a id="download" href="/downloads/PickmeHub-Launcher.exe" class="btn-download" download>⬇ Скачать лаунчер</a>
-      <span class="hash">Лаунчер находится на стадии разработки. НЕ ДОСТУПНО</span>
+      <a id="download" href="#" class="btn-download" onclick="return false;" style="opacity:.75; cursor:not-allowed;">⬇ Скачать лаунчер</a>
+      <span class="hash">Лаунчер в разработке. Не доступно.</span>
     </section>
 
     <section id="monitor" class="monitor">
@@ -481,8 +493,12 @@ async function loadUsers() {
       const color = u.color || '#ff69b4';
       const roleName = u.role_name || (u.banned ? 'ЧС' : 'Пикмуша');
       const glow = u.banned ? 'none' : `0 0 8px ${color}, 0 0 16px ${color}`;
+      const av = `https://minotar.net/helm/${encodeURIComponent(u.nickname)}/26`;
       return `<div class="user-chip ${u.banned ? 'banned' : ''}">
-        <span class="nick" style="color:${color}; text-shadow:${glow};">${escapeHtml(u.nickname)}</span>
+        <div class="user-left">
+          <img class="avatar" src="${av}" alt="" loading="lazy" onerror="this.style.display='none'">
+          <span class="nick" style="color:${color}; text-shadow:${glow};">${escapeHtml(u.nickname)}</span>
+        </div>
         <span class="role" style="background:${color}; color:#000;">${escapeHtml(roleName)}</span>
       </div>`;
     }).join('');
