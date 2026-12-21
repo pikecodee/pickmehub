@@ -34,6 +34,7 @@
     -webkit-background-clip: text; background-clip: text; color: transparent;
   }
   .logo span { color: var(--ice); -webkit-text-fill-color: var(--ice); }
+  nav { display: flex; align-items: center; }
   nav a { color: var(--snow); text-decoration: none; margin-left: 18px; font-size: 15px; opacity: .85; transition: opacity .2s; }
   nav a:hover { opacity: 1; color: var(--gold); }
   main { position: relative; z-index: 3; max-width: 1200px; margin: 0 auto; padding: 24px; display: grid; gap: 24px; }
@@ -98,7 +99,7 @@
   .thread .meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .thread .body { margin-top: 8px; white-space: pre-wrap; color: #cbd5e1; font-size: 14px; }
   footer { position: relative; z-index: 3; text-align: center; padding: 30px 20px 40px; color: var(--muted); font-size: 13px; }
-  #notif-btn { display: none; position: relative; cursor: pointer; margin-left: 18px; }
+  #notif-btn { display: none; position: relative; cursor: pointer; margin-left: 18px; user-select: none; }
   #notif-panel { display: none; position: absolute; top: 28px; right: 0; width: 280px; background: #0f1f38; border: 1px solid #7dd3fc55; border-radius: 10px; padding: 10px; z-index: 99; font-size: 13px; }
 </style>
 </head>
@@ -149,18 +150,18 @@
     <section id="account" class="card">
       <h2>Аккаунт</h2>
       <div id="auth-forms">
-        <input type="email" id="reg-email" placeholder="Email" autocomplete="email">
+        <input type="text" id="reg-nick" placeholder="Никнейм (3–20 символов)" maxlength="20" autocomplete="username">
         <input type="password" id="reg-pass" placeholder="Пароль (мин. 6 символов)" autocomplete="new-password">
         <button id="btn-register">Зарегистрироваться</button>
         <hr style="border-color:rgba(125,211,252,.2); margin:14px 0;">
-        <input type="email" id="log-email" placeholder="Email" autocomplete="email">
+        <input type="text" id="log-nick" placeholder="Никнейм" autocomplete="username">
         <input type="password" id="log-pass" placeholder="Пароль" autocomplete="current-password">
         <button class="secondary" id="btn-login">Войти</button>
         <div class="msg" id="auth-msg"></div>
       </div>
       <div id="user-area" style="display:none">
         <div class="userbar">
-          <span class="who" id="user-email"></span>
+          <span class="who" id="user-nick"></span>
           <button class="secondary" id="btn-logout">Выйти</button>
         </div>
       </div>
@@ -247,7 +248,7 @@ loadStatus(); setInterval(loadStatus, 60000);
 const authMsg = document.getElementById('auth-msg');
 const authForms = document.getElementById('auth-forms');
 const userArea = document.getElementById('user-area');
-const userEmail = document.getElementById('user-email');
+const userNick = document.getElementById('user-nick');
 const threadForm = document.getElementById('thread-form');
 const forumHint = document.getElementById('forum-login-hint');
 const adminLink = document.getElementById('admin-link');
@@ -260,13 +261,15 @@ async function refreshMe() {
     const data = await (await fetch('/api/me')).json();
     if (data.user) {
       authForms.style.display = 'none'; userArea.style.display = 'block';
-      userEmail.textContent = data.user.email; threadForm.style.display = 'block'; forumHint.style.display = 'none';
+      userNick.textContent = data.user.nickname;
+      threadForm.style.display = 'block'; forumHint.style.display = 'none';
       if (data.user.role === 'owner') adminLink.style.display = 'inline';
+      else adminLink.style.display = 'none';
       notifBtn.style.display = 'inline-block';
       const unread = data.notifications.filter(n => !n.read).length;
       notifCount.textContent = unread;
       notifPanel.innerHTML = data.notifications.length
-        ? data.notifications.map(n => `<div style="margin-bottom:6px;">Сообщение от администрации: ${n.text}</div>`).join('')
+        ? data.notifications.map(n => `<div style="margin-bottom:6px;">Сообщение от администрации: ${escapeHtml(n.text)}</div>`).join('')
         : '<div>Нет уведомлений</div>';
     } else {
       authForms.style.display = 'block'; userArea.style.display = 'none';
@@ -279,28 +282,52 @@ async function refreshMe() {
 notifBtn.onclick = () => { notifPanel.style.display = notifPanel.style.display === 'none' ? 'block' : 'none'; };
 
 document.getElementById('btn-register').onclick = async () => {
-  const email = document.getElementById('reg-email').value.trim();
+  const nickname = document.getElementById('reg-nick').value.trim();
   const password = document.getElementById('reg-pass').value;
-  const r = await fetch('/api/register', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password })
-  });
-  const d = await r.json();
-  authMsg.textContent = d.error || 'Аккаунт создан! Теперь войдите.';
-  authMsg.className = 'msg ' + (d.error ? 'err' : 'ok');
+  if (!nickname || nickname.length < 3 || password.length < 6) {
+    authMsg.textContent = 'Никнейм 3–20 символов, пароль от 6 символов';
+    authMsg.className = 'msg err';
+    return;
+  }
+  try {
+    const r = await fetch('/api/register', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nickname, password })
+    });
+    const text = await r.text();
+    let d;
+    try { d = JSON.parse(text); } catch { d = { error: 'Ошибка сервера: ' + text.slice(0, 120) }; }
+    authMsg.textContent = d.error || 'Аккаунт создан! Теперь войдите.';
+    authMsg.className = 'msg ' + (d.error ? 'err' : 'ok');
+  } catch (e) {
+    authMsg.textContent = 'Сетевая ошибка: ' + e.message;
+    authMsg.className = 'msg err';
+  }
 };
 
 document.getElementById('btn-login').onclick = async () => {
-  const email = document.getElementById('log-email').value.trim();
+  const nickname = document.getElementById('log-nick').value.trim();
   const password = document.getElementById('log-pass').value;
-  const r = await fetch('/api/login', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password })
-  });
-  const d = await r.json();
-  if (d.error) { authMsg.textContent = d.error; authMsg.className = 'msg err'; return; }
-  authMsg.textContent = 'Вы вошли.'; authMsg.className = 'msg ok';
-  refreshMe(); loadThreads();
+  if (!nickname || !password) {
+    authMsg.textContent = 'Заполните никнейм и пароль';
+    authMsg.className = 'msg err';
+    return;
+  }
+  try {
+    const r = await fetch('/api/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nickname, password })
+    });
+    const text = await r.text();
+    let d;
+    try { d = JSON.parse(text); } catch { d = { error: 'Ошибка сервера: ' + text.slice(0, 120) }; }
+    if (d.error) { authMsg.textContent = d.error; authMsg.className = 'msg err'; return; }
+    authMsg.textContent = 'Вы вошли.'; authMsg.className = 'msg ok';
+    refreshMe(); loadThreads();
+  } catch (e) {
+    authMsg.textContent = 'Сетевая ошибка: ' + e.message;
+    authMsg.className = 'msg err';
+  }
 };
 
 document.getElementById('btn-logout').onclick = async () => {
@@ -316,7 +343,7 @@ async function loadThreads() {
     list.innerHTML = data.map(t => `
       <div class="thread">
         <div class="title">${escapeHtml(t.title)}</div>
-        <div class="meta">${escapeHtml(t.email)} · ${new Date(t.created_at).toLocaleString('ru-RU')}</div>
+        <div class="meta">${escapeHtml(t.email || '')} · ${new Date(t.created_at).toLocaleString('ru-RU')}</div>
         <div class="body">${escapeHtml(t.body)}</div>
       </div>`).join('');
   } catch { list.innerHTML = '<p class="msg err">Ошибка загрузки</p>'; }
