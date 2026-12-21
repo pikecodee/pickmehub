@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { readDb } from './db.js';
+import { supabase } from './db.js';
 
 function hashPass(password) {
   return crypto.createHash('sha256').update(password + '::pickmehub').digest('hex');
@@ -10,15 +10,16 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
     const { nickname, password } = req.body || {};
-    const db = await readDb();
+    const lower = (nickname || '').toLowerCase();
 
-    const user = db.users.find(u =>
-      (u.nickname || u.email || '').toLowerCase() === (nickname || '').toLowerCase()
-    );
+    const { data: user } = await supabase
+      .from('users')
+      .select('*')
+      .eq('nickname', lower)
+      .maybeSingle();
 
     if (!user) return res.status(400).json({ error: 'Неверный никнейм или пароль' });
     if (user.banned) return res.status(403).json({ error: 'Аккаунт забанен' });
-
     if (hashPass(password) !== user.pass) {
       return res.status(400).json({ error: 'Неверный никнейм или пароль' });
     }
