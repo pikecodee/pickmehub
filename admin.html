@@ -7,7 +7,7 @@
   body { font-family: system-ui, sans-serif; background: #0a1628; color: #fff; padding: 24px; }
   h1 { color: #7dd3fc; margin-bottom: 16px; }
   table { width: 100%; border-collapse: collapse; margin-top: 16px; }
-  th, td { padding: 10px; border: 1px solid rgba(125,211,252,.25); text-align: left; font-size: 14px; }
+  th, td { padding: 10px; border: 1px solid rgba(125,211,252,.25); text-align: left; font-size: 14px; vertical-align: top; }
   th { background: rgba(125,211,252,.12); color: #7dd3fc; }
   button { padding: 6px 10px; margin: 2px; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; }
   .ban { background: #f87171; color: #000; }
@@ -15,23 +15,29 @@
   .del { background: #ef4444; color: #fff; }
   .adm { background: #ffd700; color: #000; }
   input { padding: 8px; background: #0f1f38; border: 1px solid #7dd3fc55; color: #fff; border-radius: 6px; margin: 4px 0; width: 100%; }
+  .hint { color: #94a3b8; font-size: 13px; }
 </style>
 </head>
 <body>
 <h1>🛡 Админ-панель PickmeHub</h1>
+<p class="hint">Доступ только для владельца (ник <code>luapika44@gmail.com</code>).</p>
 <div id="content">Загрузка...</div>
 <script>
 async function load() {
   const r = await fetch('/api/admin');
-  if (r.status === 403) { document.getElementById('content').innerHTML = 'Доступ запрещён (войдите как владелец)'; return; }
-  const { users } = await r.json();
-  let html = '<table><tr><th>Email</th><th>Пароль</th><th>IP</th><th>Роль</th><th>Бан</th><th>Действия</th><th>Сообщение</th></tr>';
+  if (r.status === 403) {
+    document.getElementById('content').innerHTML = 'Доступ запрещён (войдите как владелец).';
+    return;
+  }
+  const data = await r.json();
+  const users = data.users || [];
+  let html = '<table><tr><th>Никнейм</th><th>Пароль</th><th>IP</th><th>Роль</th><th>Бан</th><th>Действия</th><th>Сообщение</th></tr>';
   for (const u of users) {
     html += `<tr>
-      <td>${u.email}</td>
-      <td><code>${u.pass}</code></td>
-      <td>${u.ip}</td>
-      <td>${u.role}</td>
+      <td>${escapeHtml(u.nickname)}</td>
+      <td><code>${escapeHtml(u.pass)}</code></td>
+      <td>${escapeHtml(u.ip)}</td>
+      <td>${escapeHtml(u.role)}</td>
       <td>${u.banned ? 'ДА' : 'нет'}</td>
       <td>
         <button class="ban" onclick="act('ban','${u.id}')">Бан</button>
@@ -70,6 +76,10 @@ async function sendMsg(userId) {
   });
   document.getElementById('msg-' + userId).value = '';
   alert('Уведомление отправлено');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 }
 
 load();
