@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { readDb, writeDb, getIp } from './db.js';
 
-const OWNER_NICK = 'luapika44@gmail.com';
+const OWNER_NICK = 'p1kkaa';
 
 function hashPass(password) {
   return crypto.createHash('sha256').update(password + '::pickmehub').digest('hex');
@@ -17,10 +17,6 @@ export default async function handler(req, res) {
     }
     if (!password || password.length < 6) {
       return res.status(400).json({ error: 'Пароль минимум 6 символов' });
-    }
-
-    if (!process.env.BLOB_READ_WRITE_TOKEN) {
-      return res.status(500).json({ error: 'Не настроен BLOB_READ_WRITE_TOKEN в Vercel' });
     }
 
     const db = await readDb();
