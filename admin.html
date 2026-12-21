@@ -45,6 +45,11 @@
   </div>
 </div>
 
+<div class="section" id="logs-section">
+  <h2>Админ-Логи (последние 7 дней)</h2>
+  <div id="logs-list">Загрузка...</div>
+</div>
+
 <script>
 let ROLES = [];
 
@@ -61,7 +66,6 @@ async function load() {
   let html = '<table><tr><th>Ник</th><th>Пароль</th><th>IP</th><th>Роль</th><th>Цвет</th><th>Бан</th><th>Действия</th><th>Роль / Сообщение</th></tr>';
   for (const u of users) {
     const color = u.color || '#ff69b4';
-    const roleName = u.role_name || (u.banned ? 'ЧС' : 'Пикмуша');
     html += `<tr>
       <td style="color:${color}; text-shadow:0 0 8px ${color}; font-weight:700;">${escapeHtml(u.nickname)}</td>
       <td><code>${escapeHtml(u.pass)}</code></td>
@@ -94,7 +98,6 @@ async function load() {
     ? ROLES.map(r => `<span style="display:inline-block; padding:4px 10px; margin:3px; border-radius:8px; background:${r.color}; color:#000; font-weight:700;">${escapeHtml(r.name)}</span>`).join('')
     : '<span class="hint">Нет ролей</span>';
 
-  /* Заявки на белый список */
   const wl = data.whitelist_requests || [];
   const wlBox = document.getElementById('whitelist-list');
   if (!wl.length) {
@@ -113,7 +116,6 @@ async function load() {
     `).join('');
   }
 
-  /* Заявки на роли */
   const reqs = data.role_requests || [];
   const reqBox = document.getElementById('requests-list');
   const pending = reqs.filter(r => r.status === 'pending');
@@ -135,6 +137,28 @@ async function load() {
   }
 }
 
+async function loadLogs() {
+  const box = document.getElementById('logs-list');
+  try {
+    const data = await (await fetch('/api/admin-log')).json();
+    if (!Array.isArray(data) || !data.length) {
+      box.innerHTML = '<span class="hint">Логов пока нет</span>';
+      return;
+    }
+    box.innerHTML = data.map(l => `
+      <div style="padding:8px 12px; border-bottom:1px solid #7dd3fc22; font-size:13px;">
+        <b style="color:#ffd700;">${escapeHtml(l.admin_nick)}</b>
+        → <code>${escapeHtml(l.action)}</code>
+        ${l.target ? `→ <b>${escapeHtml(l.target)}</b>` : ''}
+        ${l.details ? `<span style="color:#94a3b8;"> (${escapeHtml(l.details)})</span>` : ''}
+        <span style="color:#64748b; font-size:11px; margin-left:8px;">${new Date(l.created_at).toLocaleString('ru-RU')}</span>
+      </div>
+    `).join('');
+  } catch {
+    box.innerHTML = '<span class="hint">Ошибка загрузки логов</span>';
+  }
+}
+
 async function act(action, userId) {
   const r = await fetch('/api/admin', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -143,7 +167,7 @@ async function act(action, userId) {
   const d = await r.json();
   if (d.admin_password) alert('Админ-права выданы. Пароль: ' + d.admin_password);
   if (d.error) alert(d.error);
-  load();
+  load(); loadLogs();
 }
 
 async function sendMsg(userId) {
@@ -155,6 +179,7 @@ async function sendMsg(userId) {
   });
   document.getElementById('msg-' + userId).value = '';
   alert('Уведомление отправлено');
+  loadLogs();
 }
 
 async function createRole() {
@@ -168,7 +193,7 @@ async function createRole() {
   const d = await r.json();
   if (d.error) return alert(d.error);
   document.getElementById('new-role-name').value = '';
-  load();
+  load(); loadLogs();
 }
 
 async function setRole(userId) {
@@ -183,7 +208,7 @@ async function setRole(userId) {
   const d = await r.json();
   if (d.error) return alert(d.error);
   alert('Роль выдана: ' + roleName);
-  load();
+  load(); loadLogs();
 }
 
 async function approveReq(requestId) {
@@ -195,7 +220,7 @@ async function approveReq(requestId) {
   const d = await r.json();
   if (d.error) return alert(d.error);
   alert('Заявка одобрена, роль выдана.');
-  load();
+  load(); loadLogs();
 }
 
 async function rejectReq(requestId) {
@@ -207,7 +232,7 @@ async function rejectReq(requestId) {
   const d = await r.json();
   if (d.error) return alert(d.error);
   alert('Заявка отклонена.');
-  load();
+  load(); loadLogs();
 }
 
 async function approveWL(requestId) {
@@ -218,7 +243,7 @@ async function approveWL(requestId) {
   const d = await r.json();
   if (d.error) return alert(d.error);
   alert('Заявка одобрена.');
-  load();
+  load(); loadLogs();
 }
 
 async function rejectWL(requestId) {
@@ -231,7 +256,7 @@ async function rejectWL(requestId) {
   const d = await r.json();
   if (d.error) return alert(d.error);
   alert('Заявка отклонена.');
-  load();
+  load(); loadLogs();
 }
 
 async function deleteWL(requestId) {
@@ -242,7 +267,7 @@ async function deleteWL(requestId) {
   });
   const d = await r.json();
   if (d.error) return alert(d.error);
-  load();
+  load(); loadLogs();
 }
 
 function escapeHtml(s) {
@@ -250,6 +275,7 @@ function escapeHtml(s) {
 }
 
 load();
+loadLogs();
 </script>
 </body>
 </html>
