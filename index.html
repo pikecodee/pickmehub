@@ -88,7 +88,6 @@
   }
   button:hover { transform: translateY(-1px); }
   button.secondary { background: transparent; border: 1px solid rgba(125,211,252,.5); color: var(--ice); }
-  button:disabled { opacity: .5; cursor: not-allowed; }
   .msg { font-size: 13px; margin-top: 8px; min-height: 18px; }
   .msg.ok { color: var(--ok); }
   .msg.err { color: var(--danger); }
@@ -99,6 +98,8 @@
   .thread .meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .thread .body { margin-top: 8px; white-space: pre-wrap; color: #cbd5e1; font-size: 14px; }
   footer { position: relative; z-index: 3; text-align: center; padding: 30px 20px 40px; color: var(--muted); font-size: 13px; }
+  #notif-btn { display: none; position: relative; cursor: pointer; margin-left: 18px; }
+  #notif-panel { display: none; position: absolute; top: 28px; right: 0; width: 280px; background: #0f1f38; border: 1px solid #7dd3fc55; border-radius: 10px; padding: 10px; z-index: 99; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -113,6 +114,10 @@
     <a href="#monitor">Мониторинг</a>
     <a href="#account">Аккаунт</a>
     <a href="#forum">Форум</a>
+    <a id="admin-link" href="/admin.html" style="display:none; color: var(--gold);">Админка</a>
+    <span id="notif-btn" title="Уведомления">🔔 <span id="notif-count" style="background:var(--gold); color:#000; border-radius:50%; padding:1px 6px; font-size:11px;">0</span>
+      <div id="notif-panel"></div>
+    </span>
   </nav>
 </header>
 
@@ -239,93 +244,4 @@ async function loadStatus() {
 loadStatus(); setInterval(loadStatus, 60000);
 
 /* Аккаунт и форум */
-const authMsg = document.getElementById('auth-msg');
-const authForms = document.getElementById('auth-forms');
-const userArea = document.getElementById('user-area');
-const userEmail = document.getElementById('user-email');
-const threadForm = document.getElementById('thread-form');
-const forumHint = document.getElementById('forum-login-hint');
-
-async function refreshMe() {
-  try {
-    const { user } = await (await fetch('/api/me')).json();
-    if (user) {
-      authForms.style.display = 'none'; userArea.style.display = 'block';
-      userEmail.textContent = user.email; threadForm.style.display = 'block'; forumHint.style.display = 'none';
-    } else {
-      authForms.style.display = 'block'; userArea.style.display = 'none';
-      threadForm.style.display = 'none'; forumHint.style.display = 'block';
-    }
-  } catch {}
-}
-
-document.getElementById('btn-register').onclick = async () => {
-  const email = document.getElementById('reg-email').value.trim();
-  const password = document.getElementById('reg-pass').value;
-  const r = await fetch('/api/register', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password })
-  });
-  const d = await r.json();
-  authMsg.textContent = d.error || 'Аккаунт создан! Теперь войдите.';
-  authMsg.className = 'msg ' + (d.error ? 'err' : 'ok');
-};
-
-document.getElementById('btn-login').onclick = async () => {
-  const email = document.getElementById('log-email').value.trim();
-  const password = document.getElementById('log-pass').value;
-  const r = await fetch('/api/login', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password })
-  });
-  const d = await r.json();
-  if (d.error) { authMsg.textContent = d.error; authMsg.className = 'msg err'; return; }
-  authMsg.textContent = 'Вы вошли.'; authMsg.className = 'msg ok';
-  refreshMe(); loadThreads();
-};
-
-document.getElementById('btn-logout').onclick = async () => {
-  await fetch('/api/logout', { method: 'POST' });
-  refreshMe(); loadThreads();
-};
-
-async function loadThreads() {
-  const list = document.getElementById('threads-list');
-  try {
-    const data = await (await fetch('/api/threads')).json();
-    if (!data.length) { list.innerHTML = '<p class="msg">Пока нет тем.</p>'; return; }
-    list.innerHTML = data.map(t => `
-      <div class="thread">
-        <div class="title">${escapeHtml(t.title)}</div>
-        <div class="meta">${escapeHtml(t.email)} · ${new Date(t.created_at).toLocaleString('ru-RU')}</div>
-        <div class="body">${escapeHtml(t.body)}</div>
-      </div>`).join('');
-  } catch { list.innerHTML = '<p class="msg err">Ошибка загрузки</p>'; }
-}
-
-document.getElementById('btn-thread').onclick = async () => {
-  const title = document.getElementById('thread-title').value.trim();
-  const body = document.getElementById('thread-body').value.trim();
-  const msg = document.getElementById('thread-msg');
-  const r = await fetch('/api/threads', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title, body })
-  });
-  const d = await r.json();
-  msg.textContent = d.error || 'Тема создана!'; msg.className = 'msg ' + (d.error ? 'err' : 'ok');
-  if (!d.error) {
-    document.getElementById('thread-title').value = '';
-    document.getElementById('thread-body').value = '';
-    loadThreads();
-  }
-};
-
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
-}
-
-refreshMe();
-loadThreads();
-</script>
-</body>
-</html>
+const authMsg = document.getElementById('auth
