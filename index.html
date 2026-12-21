@@ -6,7 +6,7 @@
 <title>PickmeHub — Minecraft сервер</title>
 <style>
   :root {
-    --bg: #0a1628; --bg2: #0f1f38; --gold: #ffd700; --ice: #7dd3fc;
+    --bg: #0a1628; --gold: #ffd700; --ice: #7dd3fc;
     --snow: #ffffff; --muted: #94a3b8; --danger: #f87171; --ok: #4ade80;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -44,12 +44,9 @@
     max-width: 1200px; margin: 0 auto; padding: 24px;
     display: grid; grid-template-columns: 260px 1fr; gap: 24px;
   }
-  @media (max-width: 900px) {
-    main { grid-template-columns: 1fr; }
-  }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
   .content { display: grid; gap: 24px; }
 
-  /* Сайдбар игроков */
   .sidebar {
     background: rgba(15,31,56,.75);
     border: 1px solid rgba(125,211,252,.25);
@@ -126,6 +123,7 @@
   }
   input:focus, textarea:focus { outline: none; border-color: var(--gold); }
   textarea { resize: vertical; min-height: 80px; }
+  input[type="color"] { width: 50px; height: 34px; padding: 2px; cursor: pointer; }
 
   button {
     padding: 11px 20px; background: linear-gradient(135deg, var(--ice), #38bdf8);
@@ -149,7 +147,7 @@
   footer { position: relative; z-index: 3; text-align: center; padding: 30px 20px 40px; color: var(--muted); font-size: 13px; }
 
   #notif-btn { display: none; position: relative; cursor: pointer; margin-left: 18px; user-select: none; }
-  #notif-panel { display: none; position: absolute; top: 28px; right: 0; width: 280px; background: #0f1f38; border: 1px solid #7dd3fc55; border-radius: 10px; padding: 10px; z-index: 99; font-size: 13px; }
+  #notif-panel { display: none; position: absolute; top: 28px; right: 0; width: 300px; background: #0f1f38; border: 1px solid #7dd3fc55; border-radius: 10px; padding: 10px; z-index: 99; font-size: 13px; max-height: 300px; overflow-y: auto; }
 </style>
 </head>
 <body>
@@ -214,10 +212,22 @@
           <button class="secondary" id="btn-login">Войти</button>
           <div class="msg" id="auth-msg"></div>
         </div>
+
         <div id="user-area" style="display:none">
           <div class="userbar">
             <span class="who" id="user-nick"></span>
             <button class="secondary" id="btn-logout">Выйти</button>
+          </div>
+
+          <div id="custom-role-box" style="margin-top:16px; padding-top:14px; border-top:1px solid rgba(125,211,252,.2);">
+            <h3 style="color:var(--ice); font-size:14px; margin-bottom:10px;">Кастомная роль</h3>
+            <input type="text" id="cr-name" placeholder="Название роли (до 24 символов)" maxlength="24">
+            <div style="display:flex; gap:10px; align-items:center; margin-bottom:10px;">
+              <label style="font-size:13px; color:var(--muted);">Цвет:</label>
+              <input type="color" id="cr-color" value="#ff69b4">
+            </div>
+            <button id="btn-cr">Отправить заявку</button>
+            <div class="msg" id="cr-msg"></div>
           </div>
         </div>
       </section>
@@ -391,6 +401,27 @@ document.getElementById('btn-login').onclick = async () => {
 document.getElementById('btn-logout').onclick = async () => {
   await fetch('/api/logout', { method: 'POST' });
   refreshMe(); loadThreads();
+};
+
+/* Кастомная роль */
+document.getElementById('btn-cr').onclick = async () => {
+  const roleName = document.getElementById('cr-name').value.trim();
+  const roleColor = document.getElementById('cr-color').value;
+  const msg = document.getElementById('cr-msg');
+  if (!roleName) { msg.textContent = 'Введите название роли'; msg.className = 'msg err'; return; }
+  try {
+    const r = await fetch('/api/role-request', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ roleName, roleColor })
+    });
+    const d = await r.json();
+    msg.textContent = d.error || 'Заявка отправлена админам!';
+    msg.className = 'msg ' + (d.error ? 'err' : 'ok');
+    if (!d.error) document.getElementById('cr-name').value = '';
+  } catch (e) {
+    msg.textContent = 'Ошибка: ' + e.message;
+    msg.className = 'msg err';
+  }
 };
 
 async function loadUsers() {
