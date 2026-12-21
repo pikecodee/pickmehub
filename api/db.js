@@ -8,12 +8,10 @@ export async function readDb() {
     const blob = blobs.find(b => b.pathname === BLOB_NAME);
     if (!blob) return { users: [], threads: [], notifications: [] };
 
-    const r = await fetch(blob.url, {
-      headers: { Authorization: `Bearer ${process.env.BLOB_READ_WRITE_TOKEN}` },
-      cache: 'no-store'
-    });
+    const r = await fetch(blob.url + '?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) return { users: [], threads: [], notifications: [] };
     const data = await r.json();
+
     return {
       users: data.users || [],
       threads: data.threads || [],
@@ -26,7 +24,7 @@ export async function readDb() {
 
 export async function writeDb(data) {
   await put(BLOB_NAME, JSON.stringify(data), {
-    access: 'private',
+    access: 'public',
     addRandomSuffix: false,
     contentType: 'application/json',
     token: process.env.BLOB_READ_WRITE_TOKEN
