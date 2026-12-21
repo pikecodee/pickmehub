@@ -159,7 +159,7 @@
 
   #notif-btn { display: none; position: relative; cursor: pointer; margin-left: 18px; user-select: none; font-size: 18px; }
 
-  #notif-panel {
+  #notif-panel, #howto-panel {
     display: none;
     position: fixed;
     inset: 0;
@@ -170,7 +170,7 @@
     justify-content: center;
     padding: 20px;
   }
-  #notif-panel.open { display: flex; }
+  #notif-panel.open, #howto-panel.open { display: flex; }
 
   .notif-modal {
     width: 100%;
@@ -198,12 +198,12 @@
     font-weight: 700;
     font-size: 16px;
   }
-  #notif-close {
+  .notif-close-btn {
     background: transparent; border: none;
     color: var(--muted); font-size: 20px;
     cursor: pointer; padding: 4px 8px; border-radius: 6px;
   }
-  #notif-close:hover { color: var(--snow); background: rgba(255,255,255,.08); }
+  .notif-close-btn:hover { color: var(--snow); background: rgba(255,255,255,.08); }
 
   #notif-list {
     padding: 16px 20px;
@@ -262,6 +262,9 @@
       </div>
       <a id="download" href="#" class="btn-download" onclick="return false;" style="opacity:.75; cursor:not-allowed;">⬇ Скачать лаунчер</a>
       <span class="hash">Лаунчер в разработке. Не доступно.</span>
+      <div style="margin-top:16px;">
+        <button id="btn-howto">Как начать играть</button>
+      </div>
     </section>
 
     <section id="monitor" class="monitor">
@@ -309,9 +312,27 @@
   <div class="notif-modal">
     <div class="notif-header">
       <span>Уведомления</span>
-      <button id="notif-close">✕</button>
+      <button class="notif-close-btn" id="notif-close">✕</button>
     </div>
     <div id="notif-list"></div>
+  </div>
+</div>
+
+<!-- Модальное окно "Как начать играть" -->
+<div id="howto-panel">
+  <div class="notif-modal">
+    <div class="notif-header">
+      <span>Как начать играть</span>
+      <button class="notif-close-btn" id="howto-close">✕</button>
+    </div>
+    <div style="padding:16px 20px;">
+      <p style="font-size:13px; color:var(--muted); margin-bottom:10px;">
+        Введите ваш игровой ник в Minecraft. Он нужен для добавления в белый список сервера <b>pickme.play.ski</b>.
+      </p>
+      <input type="text" id="wl-nick" placeholder="Ваш игровой ник" maxlength="20">
+      <button id="btn-wl-submit">Отправить</button>
+      <div class="msg" id="wl-msg"></div>
+    </div>
   </div>
 </div>
 
@@ -431,6 +452,35 @@ notifBtn.onclick = (e) => {
 notifClose.onclick = () => notifPanel.classList.remove('open');
 notifPanel.onclick = (e) => {
   if (e.target === notifPanel) notifPanel.classList.remove('open');
+};
+
+/* Как начать играть */
+const howtoPanel = document.getElementById('howto-panel');
+const howtoClose = document.getElementById('howto-close');
+const btnHowto = document.getElementById('btn-howto');
+
+btnHowto.onclick = () => howtoPanel.classList.add('open');
+howtoClose.onclick = () => howtoPanel.classList.remove('open');
+howtoPanel.onclick = (e) => {
+  if (e.target === howtoPanel) howtoPanel.classList.remove('open');
+};
+
+document.getElementById('btn-wl-submit').onclick = async () => {
+  const gameNick = document.getElementById('wl-nick').value.trim();
+  const msg = document.getElementById('wl-msg');
+  if (!gameNick || gameNick.length < 3) {
+    msg.textContent = 'Введите игровой ник (3–20 символов)';
+    msg.className = 'msg err';
+    return;
+  }
+  const r = await fetch('/api/whitelist-request', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ gameNick })
+  });
+  const d = await r.json();
+  msg.textContent = d.error || 'Заявка отправлена админам!';
+  msg.className = 'msg ' + (d.error ? 'err' : 'ok');
+  if (!d.error) document.getElementById('wl-nick').value = '';
 };
 
 document.getElementById('btn-register').onclick = async () => {
