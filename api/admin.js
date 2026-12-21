@@ -29,48 +29,68 @@ export default async function handler(req, res) {
     const { data: users } = await supabase.from('users').select('*');
     const { data: notifications } = await supabase.from('notifications').select('*');
     const { data: roles } = await supabase.from('roles').select('*');
+    const { data: role_requests } = await supabase.from('role_requests').select('*').order('created_at', { ascending: false });
     return res.status(200).json({
       users: users || [],
       notifications: notifications || [],
       roles: roles || [],
+      role_requests: role_requests || [],
       me
     });
   }
 
   if (req.method === 'POST') {
-    const { action, userId, text, roleName, roleColor } = req.body || {};
+    const { action, userId, text, roleName, roleColor, requestId } = req.body || {};
 
-    // Создание новой роли (только owner)
     if (action === 'create_role') {
       if (me.role !== 'owner') return res.status(403).json({ error: 'Только владелец может создавать роли' });
       if (!roleName || !roleColor) return res.status(400).json({ error: 'Укажите название и цвет' });
       const { error } = await supabase.from('roles').insert({
-        id: crypto.randomUUID(),
-        name: roleName,
-        color: roleColor
+        id: crypto.randomUUID(), name: roleName, color: roleColor
       });
       if (error) return res.status(500).json({ error: error.message });
       return res.status(200).json({ ok: true });
     }
 
+    if (action === 'approve_role_request') {
+      const { data: rq } = await supabase.from('role_requests').select('*').eq('id', requestId).maybeSingle();
+      if (!rq) return res.status(404).json({ error: 'Заявка не найдена' });
+
+      await supabase.from('users').update({
+        role_name: rq.role_name,
+        color: rq.role_color
+      }).eq('id', rq.user_id);
+
+      await supabase.from('role_requests').update({ status: 'approved' }).eq('id', requestId);
+
+      const msg = text && text.trim() ? text.trim() : `Ваша роль "${rq.role_name}" одобрена!`;
+      await supabase.from('notifications').insert({
+        id: crypto.randomUUID(), user_id: rq.user_id, text: msg, read: false
+      });
+
+      return res.status(200).json({ ok: true });
+    }
+
+    if (action === 'reject_role_request') {
+      const { data: rq } = await supabase.from('role_requests').select('*').eq('id', requestId).maybeSingle();
+      if (!rq) return res.status(404).json({ error: 'Заявка не найдена' });
+
+      await supabase.from('role_requests').update({ status: 'rejected' }).eq('id', requestId);
+
+      const msg = text && text.trim() ? text.trim() : `Ваша заявка на роль "${rq.role_name}" отклонена.`;
+      await supabase.from('notifications').insert({
+        id: crypto.randomUUID(), user_id: rq.user_id, text: msg, read: false
+      });
+
+      return res.status(200).json({ ok: true });
+    }
+
     if (!userId) return res.status(400).json({ error: 'Не указан пользователь' });
-
-    const { data: target } = await supabase
-      .from('users')
-      .select('*')
-      .eq('id', userId)
-      .maybeSingle();
-
+    const { data: target } = await supabase.from('users').select('*').eq('id', userId).maybeSingle();
     if (!target) return res.status(404).json({ error: 'Пользователь не найден' });
 
-    if (action === 'ban') {
-      await supabase.from('users').update({ banned: true }).eq('id', userId);
-      return res.status(200).json({ ok: true });
-    }
-    if (action === 'unban') {
-      await supabase.from('users').update({ banned: false }).eq('id', userId);
-      return res.status(200).json({ ok: true });
-    }
+    if (action === 'ban') { await supabase.from('users').update({ banned: true }).eq('id', userId); return res.status(200).json({ ok: true }); }
+    if (action === 'unban') { await supabase.from('users').update({ banned: false }).eq('id', userId); return res.status(200).json({ ok: true }); }
     if (action === 'delete') {
       await supabase.from('users').delete().eq('id', userId);
       await supabase.from('notifications').delete().eq('user_id', userId);
@@ -87,10 +107,7 @@ export default async function handler(req, res) {
     }
     if (action === 'notify') {
       const { error } = await supabase.from('notifications').insert({
-        id: crypto.randomUUID(),
-        user_id: userId,
-        text,
-        read: false
+        id: crypto.randomUUID(), user_id: userId, text, read: false
       });
       if (error) return res.status(500).json({ error: error.message });
       return res.status(200).json({ ok: true });
@@ -100,7 +117,6 @@ export default async function handler(req, res) {
       await supabase.from('users').update({ role_name: roleName, color: roleColor }).eq('id', userId);
       return res.status(200).json({ ok: true });
     }
-
     return res.status(400).json({ error: 'Неизвестное действие' });
   }
 
