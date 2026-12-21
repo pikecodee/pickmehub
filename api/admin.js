@@ -21,18 +21,39 @@ export default async function handler(req, res) {
     .eq('id', m[1])
     .maybeSingle();
 
-  if (!me || me.role !== 'owner' || me.nickname !== OWNER_NICK) {
+  if (!me || !['owner', 'admin'].includes(me.role)) {
     return res.status(403).json({ error: 'Доступ запрещён' });
   }
 
   if (req.method === 'GET') {
     const { data: users } = await supabase.from('users').select('*');
     const { data: notifications } = await supabase.from('notifications').select('*');
-    return res.status(200).json({ users: users || [], notifications: notifications || [] });
+    const { data: roles } = await supabase.from('roles').select('*');
+    return res.status(200).json({
+      users: users || [],
+      notifications: notifications || [],
+      roles: roles || [],
+      me
+    });
   }
 
   if (req.method === 'POST') {
-    const { action, userId, text } = req.body || {};
+    const { action, userId, text, roleName, roleColor } = req.body || {};
+
+    // Создание новой роли (только owner)
+    if (action === 'create_role') {
+      if (me.role !== 'owner') return res.status(403).json({ error: 'Только владелец может создавать роли' });
+      if (!roleName || !roleColor) return res.status(400).json({ error: 'Укажите название и цвет' });
+      const { error } = await supabase.from('roles').insert({
+        id: crypto.randomUUID(),
+        name: roleName,
+        color: roleColor
+      });
+      if (error) return res.status(500).json({ error: error.message });
+      return res.status(200).json({ ok: true });
+    }
+
+    if (!userId) return res.status(400).json({ error: 'Не указан пользователь' });
 
     const { data: target } = await supabase
       .from('users')
@@ -71,9 +92,15 @@ export default async function handler(req, res) {
         text,
         read: false
       });
-      if (error) return res.status(500).json({ error: 'DB error: ' + error.message });
+      if (error) return res.status(500).json({ error: error.message });
       return res.status(200).json({ ok: true });
     }
+    if (action === 'set_role') {
+      if (!roleName || !roleColor) return res.status(400).json({ error: 'Некорректная роль' });
+      await supabase.from('users').update({ role_name: roleName, color: roleColor }).eq('id', userId);
+      return res.status(200).json({ ok: true });
+    }
+
     return res.status(400).json({ error: 'Неизвестное действие' });
   }
 
