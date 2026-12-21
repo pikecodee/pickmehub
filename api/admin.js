@@ -1,20 +1,13 @@
 import crypto from 'crypto';
 import { readDb, writeDb } from './db.js';
 
-const OWNER_NICK = 'luapika44@gmail.com'; // владелец определяется по этому нику
+const OWNER_NICK = 'p1kkaa';
 
 function randomPass() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
   let out = '';
   for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
   return out;
-}
-
-function decrypt(hex) {
-  const SECRET = process.env.PASS_SECRET || 'change-me-in-vercel-env';
-  const key = crypto.createHash('sha256').update(SECRET).digest();
-  const decipher = crypto.createDecipheriv('aes-256-cbc', key, Buffer.alloc(16, 0));
-  return decipher.update(hex, 'hex', 'utf8') + decipher.final('utf8');
 }
 
 async function getCurrentUser(req) {
@@ -27,7 +20,7 @@ async function getCurrentUser(req) {
 
 export default async function handler(req, res) {
   const me = await getCurrentUser(req);
-  if (!me || me.role !== 'owner') {
+  if (!me || me.role !== 'owner' || (me.nickname || '').toLowerCase() !== OWNER_NICK) {
     return res.status(403).json({ error: 'Доступ запрещён' });
   }
 
@@ -75,12 +68,8 @@ export default async function handler(req, res) {
     }
     if (action === 'notify') {
       db.notifications.push({
-        id: crypto.randomUUID(),
-        userId,
-        from: OWNER_NICK,
-        text,
-        read: false,
-        created_at: new Date().toISOString()
+        id: crypto.randomUUID(), userId, from: OWNER_NICK, text,
+        read: false, created_at: new Date().toISOString()
       });
       await writeDb(db);
       return res.status(200).json({ ok: true });
