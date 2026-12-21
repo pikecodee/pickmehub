@@ -2,8 +2,9 @@ import crypto from 'crypto';
 import { readDb, writeDb } from './db.js';
 
 export default async function handler(req, res) {
+  const db = await readDb();
+
   if (req.method === 'GET') {
-    const db = await readDb();
     return res.status(200).json(db.threads.slice().reverse());
   }
 
@@ -12,17 +13,15 @@ export default async function handler(req, res) {
     const m = cookies.match(/pickme_user=([^;]+)/);
     if (!m) return res.status(401).json({ error: 'Войдите' });
 
-    const db = await readDb();
     const user = db.users.find(u => u.id === m[1]);
     if (!user) return res.status(401).json({ error: 'Войдите' });
+    if (user.banned) return res.status(403).json({ error: 'Аккаунт забанен' });
 
     const { title, body } = req.body || {};
     if (!title || !body) return res.status(400).json({ error: 'Заполните поля' });
 
     db.threads.push({
-      id: crypto.randomUUID(),
-      title, body,
-      email: user.email,
+      id: crypto.randomUUID(), title, body, email: user.email,
       created_at: new Date().toISOString()
     });
     await writeDb(db);
