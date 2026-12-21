@@ -20,7 +20,6 @@ export default async function handler(req, res) {
     }
 
     const lower = nickname.toLowerCase();
-
     const { data: existing } = await supabase
       .from('users')
       .select('id')
@@ -37,6 +36,8 @@ export default async function handler(req, res) {
       pass: hashPass(password),
       ip: getIp(req),
       role: isOwner ? 'owner' : 'user',
+      role_name: isOwner ? 'Владелец' : 'Пикмуша',
+      color: isOwner ? '#ffd700' : '#ff69b4',
       banned: false
     });
 
