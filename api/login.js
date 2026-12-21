@@ -11,14 +11,19 @@ function encrypt(password) {
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end();
-  const { email, password } = req.body || {};
-  const db = await readDb();
-  const user = db.users.find(u => u.email.toLowerCase() === (email || '').toLowerCase());
+  const { nickname, password } = req.body || {};
 
-  if (!user) return res.status(400).json({ error: 'Неверный email или пароль' });
+  const db = await readDb();
+  const user = db.users.find(u =>
+    (u.nickname || u.email || '').toLowerCase() === (nickname || '').toLowerCase()
+  );
+
+  if (!user) return res.status(400).json({ error: 'Неверный никнейм или пароль' });
   if (user.banned) return res.status(403).json({ error: 'Ваш аккаунт забанен' });
-  if (encrypt(password) !== user.pass) return res.status(400).json({ error: 'Неверный email или пароль' });
+  if (encrypt(password) !== user.pass) {
+    return res.status(400).json({ error: 'Неверный никнейм или пароль' });
+  }
 
   res.setHeader('Set-Cookie', `pickme_user=${user.id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`);
-  return res.status(200).json({ ok: true, email: user.email, role: user.role });
+  return res.status(200).json({ ok: true, nickname: user.nickname, role: user.role });
 }
