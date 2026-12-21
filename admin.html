@@ -25,6 +25,11 @@
 
 <div id="content">Загрузка...</div>
 
+<div class="section" id="requests-section">
+  <h2>Заявки на кастомные роли</h2>
+  <div id="requests-list">Загрузка...</div>
+</div>
+
 <div class="section" id="roles-section">
   <h2>Роли</h2>
   <div id="roles-list">Загрузка...</div>
@@ -83,6 +88,26 @@ async function load() {
   document.getElementById('roles-list').innerHTML = ROLES.length
     ? ROLES.map(r => `<span style="display:inline-block; padding:4px 10px; margin:3px; border-radius:8px; background:${r.color}; color:#000; font-weight:700;">${escapeHtml(r.name)}</span>`).join('')
     : '<span class="hint">Нет ролей</span>';
+
+  const reqs = data.role_requests || [];
+  const reqBox = document.getElementById('requests-list');
+  const pending = reqs.filter(r => r.status === 'pending');
+  if (!pending.length) {
+    reqBox.innerHTML = '<span class="hint">Нет активных заявок</span>';
+  } else {
+    reqBox.innerHTML = pending.map(r => `
+      <div style="padding:12px; border:1px solid #7dd3fc44; border-radius:10px; margin-bottom:10px;">
+        <div><b>${escapeHtml(r.nickname || '')}</b> хочет роль
+          <span style="color:${r.role_color}; text-shadow:0 0 8px ${r.role_color}; font-weight:700;">
+            ${escapeHtml(r.role_name)}
+          </span>
+        </div>
+        <input id="rtext-${r.id}" placeholder="Текст ответа юзеру (необязательно)">
+        <button class="adm" onclick="approveReq('${r.id}')">Одобрить</button>
+        <button class="del" onclick="rejectReq('${r.id}')">Отклонить</button>
+      </div>
+    `).join('');
+  }
 }
 
 async function act(action, userId) {
@@ -133,6 +158,30 @@ async function setRole(userId) {
   const d = await r.json();
   if (d.error) return alert(d.error);
   alert('Роль выдана: ' + roleName);
+  load();
+}
+
+async function approveReq(requestId) {
+  const text = document.getElementById('rtext-' + requestId).value.trim();
+  const r = await fetch('/api/admin', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'approve_role_request', requestId, text })
+  });
+  const d = await r.json();
+  if (d.error) return alert(d.error);
+  alert('Заявка одобрена, роль выдана.');
+  load();
+}
+
+async function rejectReq(requestId) {
+  const text = document.getElementById('rtext-' + requestId).value.trim();
+  const r = await fetch('/api/admin', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'reject_role_request', requestId, text })
+  });
+  const d = await r.json();
+  if (d.error) return alert(d.error);
+  alert('Заявка отклонена.');
   load();
 }
 
