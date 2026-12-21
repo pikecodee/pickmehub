@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PickmeHub — Профиль</title>
+<style>
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #0a1628; color: #fff; padding: 24px;
+    min-height: 100vh;
+  }
+  .card {
+    max-width: 600px; margin: 0 auto; padding: 24px;
+    background: rgba(15,31,56,.85);
+    border: 1px solid rgba(125,211,252,.25);
+    border-radius: 16px;
+  }
+  h1 { color: #7dd3fc; margin-bottom: 20px; }
+  .avatar-wrap {
+    text-align: center; margin-bottom: 24px;
+  }
+  .avatar-wrap img {
+    width: 120px; height: 120px; border-radius: 12px;
+    image-rendering: pixelated;
+    border: 2px solid #7dd3fc;
+    background: #0f1f38;
+  }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 13px; color: #94a3b8; margin-bottom: 6px; }
+  input {
+    width: 100%; padding: 11px 13px;
+    background: rgba(10,22,40,.8);
+    border: 1px solid rgba(125,211,252,.3);
+    border-radius: 10px; color: #fff; font-size: 14px;
+  }
+  input:focus { outline: none; border-color: #ffd700; }
+  button {
+    width: 100%; padding: 12px;
+    background: linear-gradient(135deg, #7dd3fc, #38bdf8);
+    color: #0a1628; font-weight: 700; border: none;
+    border-radius: 10px; cursor: pointer; font-size: 15px;
+  }
+  button:hover { transform: translateY(-1px); }
+  button.secondary {
+    background: transparent; border: 1px solid #7dd3fc88;
+    color: #7dd3fc;
+  }
+  .msg { font-size: 13px; margin-top: 8px; min-height: 18px; }
+  .msg.ok { color: #4ade80; }
+  .msg.err { color: #f87171; }
+  .back { display: inline-block; margin-bottom: 16px; color: #7dd3fc; text-decoration: none; }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <a class="back" href="/index.html">← На главную</a>
+  <h1>Профиль</h1>
+
+  <div class="avatar-wrap">
+    <img id="avatar" src="https://minotar.net/helm/p1kkaa/120" alt="avatar">
+  </div>
+
+  <div class="field">
+    <label>Текущий ник</label>
+    <input id="nick-current" disabled>
+  </div>
+
+  <div class="field">
+    <label>Новый ник (оставь пустым, чтобы не менять)</label>
+    <input id="nick-new" placeholder="Никнейм" maxlength="20">
+  </div>
+
+  <div class="field">
+    <label>Новый пароль (оставь пустым, чтобы не менять)</label>
+    <input id="pass-new" type="password" placeholder="Минимум 6 символов" autocomplete="new-password">
+  </div>
+
+  <div class="field">
+    <label>Текущий пароль (обязательно для подтверждения)</label>
+    <input id="pass-current" type="password" placeholder="Введите текущий пароль" autocomplete="current-password">
+  </div>
+
+  <button id="btn-save">Сохранить изменения</button>
+  <div class="msg" id="msg"></div>
+</div>
+
+<script>
+const nickCurrent = document.getElementById('nick-current');
+const nickNew = document.getElementById('nick-new');
+const passNew = document.getElementById('pass-new');
+const passCurrent = document.getElementById('pass-current');
+const msg = document.getElementById('msg');
+const avatar = document.getElementById('avatar');
+
+async function loadMe() {
+  const data = await (await fetch('/api/me')).json();
+  if (!data.user) {
+    location.href = '/index.html';
+    return;
+  }
+  nickCurrent.value = data.user.nickname;
+  avatar.src = `https://minotar.net/helm/${encodeURIComponent(data.user.nickname)}/120`;
+}
+
+nickNew.addEventListener('input', () => {
+  const n = nickNew.value.trim();
+  if (n.length >= 3) {
+    avatar.src = `https://minotar.net/helm/${encodeURIComponent(n)}/120`;
+  }
+});
+
+document.getElementById('btn-save').onclick = async () => {
+  const nickname = nickNew.value.trim();
+  const newPassword = passNew.value;
+  const currentPassword = passCurrent.value;
+  if (!currentPassword) {
+    msg.textContent = 'Введите текущий пароль';
+    msg.className = 'msg err';
+    return;
+  }
+  const r = await fetch('/api/me', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nickname, newPassword, currentPassword })
+  });
+  const d = await r.json();
+  if (d.error) {
+    msg.textContent = d.error;
+    msg.className = 'msg err';
+    return;
+  }
+  msg.textContent = 'Сохранено!';
+  msg.className = 'msg ok';
+  nickNew.value = '';
+  passNew.value = '';
+  passCurrent.value = '';
+  loadMe();
+};
+
+loadMe();
+</script>
+</body>
+</html>
