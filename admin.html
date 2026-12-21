@@ -25,6 +25,11 @@
 
 <div id="content">Загрузка...</div>
 
+<div class="section" id="whitelist-section">
+  <h2>Заявки на белый список</h2>
+  <div id="whitelist-list">Загрузка...</div>
+</div>
+
 <div class="section" id="requests-section">
   <h2>Заявки на кастомные роли</h2>
   <div id="requests-list">Загрузка...</div>
@@ -89,6 +94,26 @@ async function load() {
     ? ROLES.map(r => `<span style="display:inline-block; padding:4px 10px; margin:3px; border-radius:8px; background:${r.color}; color:#000; font-weight:700;">${escapeHtml(r.name)}</span>`).join('')
     : '<span class="hint">Нет ролей</span>';
 
+  /* Заявки на белый список */
+  const wl = data.whitelist_requests || [];
+  const wlBox = document.getElementById('whitelist-list');
+  if (!wl.length) {
+    wlBox.innerHTML = '<span class="hint">Нет заявок</span>';
+  } else {
+    wlBox.innerHTML = wl.map(r => `
+      <div style="padding:12px; border:1px solid #7dd3fc44; border-radius:10px; margin-bottom:10px;">
+        <div><b>${escapeHtml(r.nickname)}</b> · статус: ${escapeHtml(r.status)}${r.reason ? ` · причина: ${escapeHtml(r.reason)}` : ''}</div>
+        ${r.status === 'pending' ? `
+          <input id="wl-reason-${r.id}" placeholder="Причина отклонения (для Отклонить)">
+          <button class="adm" onclick="approveWL('${r.id}')">Одобрить</button>
+          <button class="del" onclick="rejectWL('${r.id}')">Отклонить</button>
+        ` : ''}
+        <button class="del" onclick="deleteWL('${r.id}')">Удалить</button>
+      </div>
+    `).join('');
+  }
+
+  /* Заявки на роли */
   const reqs = data.role_requests || [];
   const reqBox = document.getElementById('requests-list');
   const pending = reqs.filter(r => r.status === 'pending');
@@ -182,6 +207,41 @@ async function rejectReq(requestId) {
   const d = await r.json();
   if (d.error) return alert(d.error);
   alert('Заявка отклонена.');
+  load();
+}
+
+async function approveWL(requestId) {
+  const r = await fetch('/api/admin', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'approve_whitelist', requestId })
+  });
+  const d = await r.json();
+  if (d.error) return alert(d.error);
+  alert('Заявка одобрена.');
+  load();
+}
+
+async function rejectWL(requestId) {
+  const reason = document.getElementById('wl-reason-' + requestId).value.trim();
+  if (!reason) return alert('Укажите причину отклонения');
+  const r = await fetch('/api/admin', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'reject_whitelist', requestId, reason })
+  });
+  const d = await r.json();
+  if (d.error) return alert(d.error);
+  alert('Заявка отклонена.');
+  load();
+}
+
+async function deleteWL(requestId) {
+  if (!confirm('Удалить заявку?')) return;
+  const r = await fetch('/api/admin', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'delete_whitelist', requestId })
+  });
+  const d = await r.json();
+  if (d.error) return alert(d.error);
   load();
 }
 
