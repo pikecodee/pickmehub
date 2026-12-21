@@ -30,7 +30,7 @@ export async function readDb() {
 
 export async function writeDb(data) {
   await put(BLOB_NAME, JSON.stringify(data), {
-    access: 'private',
+    access: 'public',
     addRandomSuffix: false,
     contentType: 'application/json',
     token: process.env.BLOB_READ_WRITE_TOKEN
